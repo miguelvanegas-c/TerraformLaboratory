@@ -1,12 +1,15 @@
 # Lab #8 — Infraestructura como Código con Terraform (Azure)
+
 **Curso:** BluePrints / ARSW  
 **Duración estimada:** 2–3 horas (base) + 1–2 horas (retos)  
 **Última actualización:** 2025-11-09
 
 ## Propósito
+
 Modernizar el laboratorio de balanceo de carga en Azure usando **Terraform** para definir, aprovisionar y versionar la infraestructura. El objetivo es que los estudiantes diseñen y desplieguen una arquitectura reproducible, segura y con buenas prácticas de _IaC_.
 
 ## Objetivos de aprendizaje
+
 1. Modelar infraestructura de Azure con Terraform (providers, state, módulos y variables).
 2. Desplegar una arquitectura de **alta disponibilidad** con **Load Balancer** (L4) y 2+ VMs Linux.
 3. Endurecer mínimamente la seguridad: **NSG**, **SSH por clave**, **tags**, _naming conventions_.
@@ -19,6 +22,7 @@ Modernizar el laboratorio de balanceo de carga en Azure usando **Terraform** par
 ---
 
 ## Arquitectura objetivo
+
 - **Resource Group** (p. ej. `rg-lab8-<alias>`)
 - **Virtual Network** con 2 subredes:
   - `subnet-web`: VMs detrás de **Azure Load Balancer (público)**
@@ -38,6 +42,7 @@ Modernizar el laboratorio de balanceo de carga en Azure usando **Terraform** par
 ---
 
 ## Requisitos previos
+
 - Cuenta/Subscription en Azure (Azure for Students o equivalente).
 - **Azure CLI** (`az`) y **Terraform >= 1.6** instalados en tu equipo.
 - **SSH key** generada (ej. `ssh-keygen -t ed25519`).
@@ -46,6 +51,7 @@ Modernizar el laboratorio de balanceo de carga en Azure usando **Terraform** par
 ---
 
 ## Estructura del repositorio (sugerida)
+
 ```
 .
 ├─ infra/
@@ -77,6 +83,7 @@ Modernizar el laboratorio de balanceo de carga en Azure usando **Terraform** par
 ---
 
 ## Bootstrap del backend remoto
+
 Primero crea el **Resource Group**, **Storage Account** y **Container** para el _state_:
 
 ```bash
@@ -97,12 +104,15 @@ Completa `infra/backend.hcl.example` con los valores creados y renómbralo a `ba
 ---
 
 ## Variables principales (ejemplo)
+
 En `infra/variables.tf` define:
+
 - `prefix`, `location`, `vm_count`, `admin_username`, `ssh_public_key`
 - `allow_ssh_from_cidr` (tu IPv4 en /32)
 - `tags` (map)
 
 En `infra/env/dev.tfvars`:
+
 ```hcl
 prefix        = "lab8"
 location      = "eastus"
@@ -116,7 +126,9 @@ tags = { owner = "tu-alias", course = "ARSW/BluePrints", env = "dev", expires = 
 ---
 
 ## cloud-init de las VMs
+
 Archivo `infra/cloud-init.yaml` (instala nginx y muestra el hostname):
+
 ```yaml
 #cloud-config
 package_update: true
@@ -131,6 +143,7 @@ runcmd:
 ---
 
 ## Flujo de trabajo local
+
 ```bash
 cd infra
 
@@ -156,6 +169,7 @@ curl http://$(terraform output -raw lb_public_ip)
 ```
 
 **Outputs esperados** (ejemplo):
+
 - `lb_public_ip`
 - `resource_group_name`
 - `vm_names`
@@ -163,7 +177,9 @@ curl http://$(terraform output -raw lb_public_ip)
 ---
 
 ## GitHub Actions (CI/CD con OIDC)
+
 El _workflow_ `.github/workflows/terraform.yml`:
+
 - Ejecuta `fmt`, `validate` y `plan` en cada PR.
 - Publica el plan como artefacto/comentario.
 - Job manual `apply` con _workflow_dispatch_ y aprobación.
@@ -173,6 +189,7 @@ El _workflow_ `.github/workflows/terraform.yml`:
 ---
 
 ## Entregables en TEAMS
+
 1. **Repositorio GitHub** del equipo con:
    - Código Terraform (módulos) y `cloud-init.yaml`.
    - `backend.hcl` **(sin secretos)** y `env/dev.tfvars` (sin llaves privadas).
@@ -185,6 +202,7 @@ El _workflow_ `.github/workflows/terraform.yml`:
 ---
 
 ## Rúbrica (100 pts)
+
 - **Infra desplegada y funcional (40 pts):** LB, 2+ VMs, health probe, NSG correcto.
 - **Buenas prácticas Terraform (20 pts):** módulos, variables, `fmt/validate`, _remote state_.
 - **Seguridad y costos (15 pts):** SSH por clave, NSG mínimo, tags y _naming_; estimación de costos.
@@ -194,6 +212,7 @@ El _workflow_ `.github/workflows/terraform.yml`:
 ---
 
 ## Retos (elige 2+)
+
 - Migrar a **VM Scale Set** con _Custom Script Extension_ o **cloud-init**.
 - Reemplazar LB por **Application Gateway** con _probe_ HTTP y _path-based routing_ (si exponen múltiples apps).
 - **Azure Bastion** para acceso SSH sin IP pública en VMs.
@@ -203,6 +222,7 @@ El _workflow_ `.github/workflows/terraform.yml`:
 ---
 
 ## Limpieza
+
 ```bash
 terraform destroy -var-file=env/dev.tfvars
 ```
@@ -211,7 +231,104 @@ terraform destroy -var-file=env/dev.tfvars
 
 ---
 
+## Desarrollo
+
+### Requisitos previos
+
+**Se descargan los requisitos previos**
+
+1. Azure CLI
+   [https://learn.microsoft.com/es-es/cli/azure/install-azure-cli?view=azure-cli-latest](Documentacón)
+   Se usa el gestor de paquetes de windows para realizar la instalación, con el siguiente comando:
+
+```bash
+  winget install --exact --id Microsoft.AzureCLI
+```
+
+Para poder empezar a ejecutar comando, es necesario realizar el login, para lo que se usa el siguiente comando:
+
+```bash
+  az login
+  az account show
+```
+
+El segundo comando para comprobar la suscripcion de ola cuenta.
+
+2. Terraform
+   [https://developer.hashicorp.com/terraform/install](Documentacón)
+   Se instala la opción para windows y despues se actualiza la variable de entorno del sistema, por ultimo para validar la instalación se usa el comando :
+
+```bash
+  terraform -version
+```
+
+3. SSH key
+   Generamos la ssh key con el siguiente comando:
+
+```bash
+  ssh-keygen -t ed25519
+```
+
+### Bootstrap del backend remoto
+
+Se corren los siguientes comando primero exportando, los valores iniciales y despues corriendo los comandos para crear el grupo de recursos, storage account y storage container.
+
+```bash
+  # Nombres únicos
+  SUFFIX=$RANDOM
+  LOCATION=eastus
+  RG=rg-tfstate-lab8
+  STO=sttfstate${SUFFIX}
+  CONTAINER=tfstate
+
+  az group create -n $RG -l $LOCATION
+  az storage account create -g $RG -n $STO -l $LOCATION --sku Standard_LRS --encryption-services blob
+  az storage container create --name $CONTAINER --account-name $STO
+```
+
+Para crear el Resource Group, Storage Account y un Container dentro del storage. Tambien se llena el archivo backend.hcl.example con los valores creados y se renombra quitando el example. Dentro del portal de azure se valida la creacion de cada uno de los recursos.
+![alt text](image-2.png)
+![alt text](image-3.png)
+
+Ahora se completa el archivo dev.tfvars, de la siguiente forma:
+
+![alt text](image-1.png)
+
+En este punto se prueba el flujo de trabajo local el cual es el siguiente:
+
+```bash
+
+  cd infra
+
+  # Autenticación en Azure
+  az login
+  az account show # verifica la suscripción   activa
+
+  # Inicializa Terraform con backend remoto
+  terraform init -backend-config=backend.hcl
+
+  # Revisión rápida
+  terraform fmt -recursive
+  terraform validate
+
+  # Plan con variables de dev
+  terraform plan -var-file=env/dev.tfvars -out  plan.tfplan
+
+  # Apply
+  terraform apply "plan.tfplan"
+
+  # Verifica el LB público (cambia por tu IP)
+  curl http://$(terraform output -raw   lb_public_ip)
+
+```
+
+## Se prueba el flujo:
+
+problemas faltaba el archivo de variables tf en el modulo compute, asi que se crea.
+Tampoco tenia el output asi que se crea
+
 ## Preguntas de reflexión
+
 - ¿Por qué L4 LB vs Application Gateway (L7) en tu caso? ¿Qué cambiaría?
 - ¿Qué implicaciones de seguridad tiene exponer 22/TCP? ¿Cómo mitigarlas?
 - ¿Qué mejoras harías si esto fuera **producción**? (resiliencia, autoscaling, observabilidad).
@@ -219,4 +336,5 @@ terraform destroy -var-file=env/dev.tfvars
 ---
 
 ## Créditos y material de referencia
+
 - Azure, Terraform, IaC, LB y VMSS (docs oficiales) — revisa enlaces en clase.
