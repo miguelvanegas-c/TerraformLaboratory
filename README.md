@@ -322,10 +322,66 @@ En este punto se prueba el flujo de trabajo local el cual es el siguiente:
 
 ```
 
-## Se prueba el flujo:
+### Se prueba el flujo:
 
-problemas faltaba el archivo de variables tf en el modulo compute, asi que se crea.
-Tampoco tenia el output asi que se crea
+```bash
+  az login
+  az account show
+```
+Este paso se salta por lo que ya se realizo el login.
+
+```bash
+  terraform init -backend-config=backend.hcl
+```
+Este comando hace tres cosas, descarga los providers, los modulos y conecta el backend, aparte guarda el estado en el azure storage.
+
+```bash
+  terraform fmt -recursive
+  terraform validate
+```
+Con el primer comando, formatea todos los archivos tf, aplicando identación correcta, un ejemplo es el siguiente:
+
+```hcl
+  # Antes
+  resource "azurerm_resource_group" "rg" {
+  name="${var.prefix}-rg"
+  location=var.location
+  tags=var.tags
+  }
+
+  # Después de fmt
+  resource "azurerm_resource_group" "rg" {
+    name     = "${var.prefix}-rg"
+    location = var.location
+    tags     = var.tags
+  }
+```
+Con el segundo comando se valida que sea logicamente correcto, al correrlo por primera vez, se encontraron varios errores, porque:
+
+Faltaba el archivo de variables tf en el modulo compute, asi que se crea y tampoco tenia el output asi que se crea.
+
+```bash
+  terraform plan -var-file=env/dev.tfvars -out plan.tfplan
+```
+Compara el codigo actual con el estado actual, muestra lo que debe crear, modificar y destruir, solo es un calculo, con el primer atributo se guarda todo esto en un archivo y el segundo es el nombre del mismo.
+
+```bash
+  terraform apply "plan.tfplan"
+```
+Toma el plan que ya calculaste y lo ejecuta en Azure para crear la infraestructura, lee el plan y lo ejecuta en orden
+
+![alt text](image-4.png)
+
+```bash
+  curl http://$(terraform output -raw lb_public_ip)
+```
+
+Se prueba el funcionamiento:
+![alt text](image-5.png)
+Al lanzar la peticion, se conecta al load balancer, que verifica y responde.
+
+### GitHub Actions (CI/CD con OIDC)
+Se siguio el flujo para construir terraformFinal.yml, pero no fue posible completar la utenticacion con azure por el client_id.
 
 ## Preguntas de reflexión
 
