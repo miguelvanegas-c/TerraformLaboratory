@@ -34,12 +34,17 @@ jobs:
         with:
           terraform_version: 'latest'
 
-      - name: Change to infra dir
-        run: cd $TF_WORKING_DIR && pwd
-
-      - name: Terraform init (backend)
+      - name: Change to infra dir (debug)
         run: |
           cd $TF_WORKING_DIR
+          pwd
+          echo "Listing infra contents for debugging:"
+          ls -la
+
+      - name: Terraform Init
+        run: |
+          cd $TF_WORKING_DIR
+          # Usamos el backend relativo al directorio actual (no repetir $TF_WORKING_DIR)
           terraform init -backend-config="$TF_BACKEND_CONFIG"
 
       - name: Terraform fmt (check)
@@ -87,7 +92,6 @@ jobs:
     needs: plan
     runs-on: ubuntu-latest
     environment: lab-apply
-    # Allow manual dispatch or automatic on push to main
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
 
     defaults:
@@ -110,22 +114,22 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-        # Nota: si configuras Federated Identity Credentials en la App Registration,
-        # azure/login intercambiará el id-token sin necesidad de client secret.
 
       - name: Setup Terraform CLI
         uses: hashicorp/setup-terraform@v2
         with:
           terraform_version: 'latest'
 
-      - name: Terraform init (backend) before apply
+      - name: Terraform init (backend) before apply (debug)
         run: |
           cd $TF_WORKING_DIR
+          pwd
+          echo "Listing infra contents before apply:"
+          ls -la
           terraform init -backend-config="$TF_BACKEND_CONFIG"
 
       - name: Terraform apply (using plan)
         run: |
-          # downloaded artifact contains TF_WORKING_DIR/tfplan.binary
           cd $TF_WORKING_DIR
           terraform apply -auto-approve tfplan.binary
 
