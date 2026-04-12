@@ -18,6 +18,7 @@ env:
 
 jobs:
   plan:
+  
     name: fmt → validate → plan
     runs-on: ubuntu-latest
 
@@ -28,12 +29,20 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
+      
       - name: Setup Terraform CLI
         uses: hashicorp/setup-terraform@v2
         with:
           terraform_version: 'latest'
-
+      - name: Create backend.hcl from secrets
+        run: |
+          mkdir -p "$TF_WORKING_DIR"
+          cat > "$TF_WORKING_DIR/backend.hcl" <<EOF
+          resource_group_name  = "${{ secrets.BACKEND_RESOURCE_GROUP }}"
+          storage_account_name = "${{ secrets.BACKEND_STORAGE_ACCOUNT_NAME }}"
+          container_name       = "${{ secrets.BACKEND_CONTAINER_NAME }}"
+          key                  = "${{ secrets.BACKEND_KEY }}"
+          EOF
       - name: Change to infra dir (debug)
         run: |
           cd $TF_WORKING_DIR
