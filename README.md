@@ -329,9 +329,39 @@ Tampoco tenia el output asi que se crea
 
 ## Preguntas de reflexión
 
-- ¿Por qué L4 LB vs Application Gateway (L7) en tu caso? ¿Qué cambiaría?
-- ¿Qué implicaciones de seguridad tiene exponer 22/TCP? ¿Cómo mitigarlas?
-- ¿Qué mejoras harías si esto fuera **producción**? (resiliencia, autoscaling, observabilidad).
+1. ¿Por qué L4 LB vs Application Gateway (L7) en tu caso? ¿Qué cambiaría?
+- L4 (TCP) es la elección cuando necesitas pasar conexiones de bajo nivel como SSH o cualquier servicio que no sea HTTP. Funciona como “reenvío” directo: el tráfico TCP llega al backend sin       inspección.
+- L7 (Application Gateway) es para HTTP/HTTPS: permite rutas por host/path, WAF, offloading TLS, etc., pero no puede hacer passthrough de SSH u otros protocolos TCP genéricos.
+- Qué cambiaría si eligieras L7: deberías dejar de exponer SSH directamente y cambiar el acceso administrativo (por ejemplo, usar un bastion/VPN o túneles sobre HTTPS). Ganarías protección a       nivel aplicación (WAF, routing) pero perderías la posibilidad de enrutar SSH tal cual.
+2. ¿Qué implicaciones de seguridad tiene exponer 22/TCP? ¿Cómo mitigarlas?
+- Ataques de fuerza bruta y escaneo masivo.
+- Posible explotación de vulnerabilidades en el servicio SSH.
+- Punto de entrada para movimiento lateral en la red.
+  
+  Mitigaciones:
+- Evitar exposición pública: usar Azure Bastion, un jumpbox en red privada o acceso por VPN corporativa.
+- Restringir orígenes: solo permitir IPs o redes de administración en las reglas de firewall/NSG.
+- Acceso por clave, no por contraseña: deshabilitar autenticación por contraseña y usar claves SSH.
+- Acceso temporal: usar mecanismos de apertura temporal (Just‑In‑Time, JIT) para abrir el puerto solo cuando se necesita.
+- Detección y bloqueo: activar protección contra intentos repetidos (fail2ban o reglas en firewall) y centralizar logs para generar alertas.
+- Rotación y gestión de claves: controlar quién tiene acceso y rotar claves periódicamente.
+  
+3. ¿Qué mejoras harías si esto fuera **producción**? (resiliencia, autoscaling, observabilidad).
+   
+ Resiliencia y disponibilidad:
+- Ejecutar instancias en varias zonas (zonas de disponibilidad) para tolerar fallos de zona.
+- No tener una única VM crítica: usar grupos escalables (VM Scale Sets) o contenedores orquestados (AKS) para distribuir carga.
+- Backups y plan de recuperación: snapshots y pruebas periódicas de restauración.
+- Despliegues seguros: rolling updates o estrategias canary / blue‑green para minimizar riesgo al actualizar.
+  
+ Autoscaling:
+- Escalado automático por métricas (CPU, latencia, o métricas de aplicación) con mínimos garantizados para evitar cero capacidad.
+- Para cargas con estado, planificar cómo escalar sin perder datos (usar servicios gestionados o StatefulSets).
+  
+ Observabilidad (imprescindible)
+- Centralizar métricas y logs (por ejemplo, un servicio de monitorización + alertas). Tener dashboards con latencias, errores y uso de recursos.
+- Alertas con runbooks claros (qué hacer si hay caída, aumento de errores o picos de CPU).
+- Instrumentar trazas básicas si la app es distribuida para localizar cuellos de botella.
 
 ---
 
